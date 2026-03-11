@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Simple Calculator</title>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #0ae0bd;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .calculator {
+            background-color: #0f1747;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+            max-width: 320px;
+            width: 100%;
+            box-sizing: border-box;
+        } 
+
+       #display {
+            width: 100%;
+            height: 70px;
+            background-color: #34495e;
+            color: #d9e8ec;
+            border: double;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-size: 2.8em;
+            text-align: right;
+            padding: 0 15px;
+            box-sizing: border-box;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            font-weight: 300;
+        } 
+
+        .butttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .butttons button {
+            background-color: #34495e;
+            color: #ecf0f1;
+            border: none;
+            padding: 20px;
+            font-size: 1.6em;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.2s ease, transform 0.1s ease;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            user-select: none;
+        } 
+
+        .butttons button:hover {
+            background-color: #4a6294;
+            transform: translateY(-2px);
+        }
+
+       .butttons button:active {
+            background-color: #2980b9;
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .butttons button:nth-child(1) { /* C button */
+            background-color: #e74c3c;
+        }
+        .butttons button:nth-child(1):hover {
+            background-color: #c0392b;
+        }
+
+        .butttons button:nth-child(4) { /* DEL button */
+            background-color: #f39c12;
+        }
+        .butttons button:nth-child(4):hover {
+            background-color: #e67e22;
+        }
+
+       /* Operator buttons: /, *, -, +, % */
+        .butttons button:nth-child(2), /* / */
+        .butttons button:nth-child(3), /* * */
+        .butttons button:nth-child(8), /* - */
+        .butttons button:nth-child(12), /* + */
+        .butttons button:nth-child(17), /* % */
+        .butttons button:nth-child(18) { /* Parenthesis button */
+            background-color: #3498db;
+        }
+        .butttons button:nth-child(2):hover,
+        .butttons button:nth-child(3):hover,
+        .butttons button:nth-child(8):hover,
+        .butttons button:nth-child(12):hover,
+        .butttons button:nth-child(17):hover,
+        .butttons button:nth-child(18):hover {
+            background-color: #2980b9;
+        }
+y /*Equals button */
+        .butttons button:nth-child(16) {
+            background-color: #2ecc71;
+        }
+        .butttons button:nth-child(16):hover {
+            background-color: #27ae60;
+        }
+
+        /* Zero button */
+        .butttons button.zero {
+            background-color: #34495e;
+        }
+        .butttons button.zero:hover {
+            background-color: #4a6784;
+        }
+
+        @media (max-width: 400px) {
+            .calculator {
+                padding: 15px;
+                border-radius: 10px;
+            }
+            #display {
+                height: 60px;
+                font-size: 2.2em;
+                margin-bottom: 15px;
+            }
+            .butttons {
+                gap: 8px;
+            }
+            .butttons button {
+                padding: 15px;
+                font-size: 1.3em;
+                border-radius: 8px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator">
+        <input type="text" id ="display" disabled>
+        <div class="butttons">
+            <button onclick="clearDisplay()">C</button>
+            <button onclick="appendValue('/')">/</button>
+            <button onclick="appendValue('*')">*</button>
+            <button onclick="deleteLast()">DEL</button>
+
+            <button onclick="appendValue('7')">7</button>
+            <button onclick="appendValue('8')">8</button>
+            <button onclick="appendValue('9')">9</button>
+            <button onclick="appendValue('-')">-</button>
+
+            <button onclick="appendValue('4')">4</button>
+            <button onclick="appendValue('5')">5</button>
+            <button onclick="appendValue('6')">6</button>
+            <button onclick="appendValue('+')">+</button>
+
+            <button onclick="appendValue('1')">1</button>
+            <button onclick="appendValue('2')">2</button>
+            <button onclick="appendValue('3')">3</button>
+            <button onclick="calculateResult()">=</button>
+
+            <button onclick="appendValue('%')">%</button>
+            <button onclick="appendValue('0')">0</button>
+            <button onclick="appendValue('.')">.</button>
+            <button onclick="handleParenthesisClick()">()</button>
+        </div>
+    </div>
+    <script>
+        const display = document.getElementById('display');
+        let expectingNewInput = true;
+        let openParenthesisCount = 0; // Tracks unclosed '('
+
+        // Helper functions
+        function isOperator(char) {
+            return ['+', '-', '*', '/', '%'].includes(char);
+        }
+
+        function isDigit(char) {
+            return char >= '0' && char <= '9';
+        }
+
+        // --- CORE APPEND VALUE FUNCTION (Handles numbers, operators, decimals) ---
+        function appendValue(value) {
+            const currentDisplay = display.value;
+            const lastChar = currentDisplay.slice(-1);
+
+            // Reset display after 'Error' or calculation if a number/decimal is pressed
+            if (expectingNewInput && !isOperator(value) && value !== '(' && value !== ')') {
+                display.value = value;
+                expectingNewInput = false;
+                return;
+            }
+            // Don't append operator to 'Error' state
+            if (expectingNewInput && isOperator(value) && currentDisplay === 'Error') {
+                return;
+            }
+
+            // Prevent leading zeros for numbers (e.g., '0' then '5' becomes '5')
+            if (currentDisplay === '0' && isDigit(value)) {
+                display.value = value;
+                expectingNewInput = false;
+                return;
+            }
+
+            // Handle decimal point logic
+            if (value === '.') {
+                const parts = currentDisplay.split(/[-+*/%()]/);
+                const lastPart = parts[parts.length - 1];
+                if (lastPart.includes('.')) {
+                    return; // Prevent multiple decimals in one number segment
+                }
+                // Prepend '0' if starting a decimal (e.g., '.5' becomes '0.5')
+                if (isOperator(lastChar) || lastChar === '(' || currentDisplay === '0' || currentDisplay === '') {
+                    display.value += '0.';
+                    expectingNewInput = false;
+                    return;
+                }
+            }
+
+            // Operator chaining: replace last operator if new one is also an operator
+            if (isOperator(value) && isOperator(lastChar)) {
+                display.value = currentDisplay.slice(0, -1) + value;
+            } else {
+                display.value += value;
+            }
+            expectingNewInput = false;
+        }
+
+        function clearDisplay() {
+            display.value = '0';
+            expectingNewInput = true;
+            openParenthesisCount = 0;
+        }
+
+        function deleteLast() {
+            const currentDisplay = display.value;
+            const deletedChar = currentDisplay.slice(-1);
+
+            if (currentDisplay === 'Error') {
+                display.value = '0';
+                expectingNewInput = true;
+                openParenthesisCount = 0;
+            } else if (currentDisplay.length === 1 && currentDisplay !== '0') {
+                display.value = '0';
+                expectingNewInput = true;
+                // Adjust parenthesis count if ( or ) was deleted
+                if (deletedChar === '(') openParenthesisCount--;
+                else if (deletedChar === ')') openParenthesisCount++;
+            } else if (currentDisplay === '0') {
+                return; // Already '0', nothing to delete
+            } else {
+                display.value = currentDisplay.slice(0, -1);
+                if (display.value === '') { // If display becomes completely empty after deletion
+                    display.value = '0';
+                    expectingNewInput = true;
+                }
+                // Adjust parenthesis count if ( or ) was deleted
+                if (deletedChar === '(') openParenthesisCount--;
+                else if (deletedChar === ')') openParenthesisCount++;
+            }
+        }
+
+        // --- PARENTHESIS LOGIC (Alternating single click) ---
+        function handleParenthesisClick() {
+            const currentDisplay = display.value;
+            const lastChar = currentDisplay.slice(-1);
+
+            // Determine whether to append '(' or ')'
+            // Append '(' if:
+            //   - Display is '0' or 'Error' (resets display)
+            //   - Last char is an operator
+            //   - Last char is '('
+            //   - Or if there are no open parentheses to close (openParenthesisCount is 0)
+            // Append ')' if:
+            //   - There are open parentheses to close (openParenthesisCount > 0)
+            //   - And the last char is a digit or ')' (valid to close after)
+
+            let charToAppend;
+
+            if (expectingNewInput && currentDisplay === 'Error') {
+                // If display is 'Error', always start with '(' if button is pressed
+                charToAppend = '(';
+            } else if (openParenthesisCount === 0 || isOperator(lastChar) || lastChar === '(') {
+                // If no open parentheses, or if it's a good place to open one (after operator, or another '(')
+                charToAppend = '(';
+            } else if (openParenthesisCount > 0 && (isDigit(lastChar) || lastChar === ')')) {
+                // If there are open parentheses AND it's a valid place to close one (after a number or another ')')
+                charToAppend = ')';
+            } else {
+                // Default to opening parenthesis if other conditions don't match (e.g., if current display is '5' and no open parenthesis, then `5(` becomes `5*(`)
+                charToAppend = '(';
+            }
+
+            appendSpecificParenthesis(charToAppend);
+        }
+
+        function appendSpecificParenthesis(p_value) {
+            const currentDisplay = display.value;
+            const lastChar = currentDisplay.slice(-1);
+
+            // Handle display reset if 'Error' or '0'
+            if (expectingNewInput && currentDisplay === 'Error') {
+                if (p_value === '(') {
+                    display.value = '(';
+                    openParenthesisCount++;
+                    expectingNewInput = false;
+                }
+                return; // Prevent appending ')' to 'Error'
+            }
+            if (expectingNewInput && p_value === '(' && currentDisplay === '0') {
+                display.value = '(';
+                openParenthesisCount++;
+                expectingNewInput = false;
+                return;
+            }
+
+
+            if (p_value === '(') {
+                // Insert '*' for implied multiplication before '(' (e.g., '5(' becomes '5*(')
+                if (isDigit(lastChar) || lastChar === ')') {
+                    display.value += '*' + p_value;
+                } else {
+                    display.value += p_value;
+                }
+                openParenthesisCount++;
+            } else if (p_value === ')') {
+                // Only append ')' if valid conditions are met
+                if (openParenthesisCount > 0 && (isDigit(lastChar) || lastChar === ')')) {
+                    display.value += p_value;
+                    openParenthesisCount--;
+                } else {
+                    // Invalid ')' placement, do nothing
+                    return;
+                }
+            }
+            expectingNewInput = false;
+        }
+
+        // --- CALCULATION LOGIC ---
+        function calculateResult() {
+            try {
+                let expression = display.value;
+
+                // Remove trailing operators before evaluation
+                while (expression.length > 0 && isOperator(expression.slice(-1))) {
+                    expression = expression.slice(0, -1);
+                }
+
+                // If expression is empty or just an operator after cleanup, reset to '0'
+                if (expression === '' || (expression.length === 1 && isOperator(expression.slice(-1)))) {
+                    display.value = '0';
+                    return;
+                }
+
+                // Auto-close any remaining open parentheses before evaluation for robustness
+                while (openParenthesisCount > 0) {
+                    expression += ')';
+                    openParenthesisCount--;
+                }
+
+                const result = eval(expression);
+
+                if (result === Infinity || result === -Infinity || isNaN(result)) {
+                    display.value = 'Error';
+                } else {
+                    let formattedResult = result.toString();
+                    // Handle floating point precision for cleaner display
+                    if (formattedResult.includes('.') && formattedResult.split('.')[1].length > 10) {
+                        formattedResult = parseFloat(result.toFixed(10)).toString();
+                    }
+                    display.value = formattedResult;
+                }
+            } catch (e) {
+                display.value = 'Error';
+            } finally {
+                expectingNewInput = true; // Always prepare for new input after calculation/error
+                openParenthesisCount = 0; // Reset parenthesis count after calculation
+            }
+        }
+
+        // Initialize display when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            display.value = '0';
+        });
+    </script>
+</body>
+</html>
